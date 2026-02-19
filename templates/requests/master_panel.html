@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}Панель мастера{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Панель мастера</h2>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Клиент</th>
+                <th>Телефон</th>
+                <th>Адрес</th>
+                <th>Описание</th>
+                <th>Статус</th>
+                <th>Создана</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in requests %}
+            <tr>
+                <td>#{{ request.id }}</td>
+                <td>{{ request.client_name }}</td>
+                <td>{{ request.phone }}</td>
+                <td>{{ request.address|truncatechars:30 }}</td>
+                <td>{{ request.problem_text|truncatechars:50 }}</td>
+                <td>
+                    <span class="badge status-{{ request.status }} status-badge">
+                        {{ request.get_status_display }}
+                    </span>
+                </td>
+                <td>{{ request.created_at|date:"d.m.Y H:i" }}</td>
+                <td>
+                    {% if request.status == 'assigned' %}
+                        <button class="btn btn-sm btn-primary take-btn" 
+                                data-request-id="{{ request.id }}">
+                            Взять в работу
+                        </button>
+                    {% endif %}
+                    
+                    {% if request.status == 'in_progress' %}
+                        <button class="btn btn-sm btn-success complete-btn" 
+                                data-request-id="{{ request.id }}">
+                            Завершить
+                        </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center">Нет назначенных заявок</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Взять в работу
+    $('.take-btn').click(function() {
+        const requestId = $(this).data('request-id');
+        
+        $.post(`/take/${requestId}/`, {
+            csrfmiddlewaretoken: '{{ csrf_token }}'
+        })
+        .done(function(data) {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert(data.error || 'Не удалось взять заявку');
+            }
+        })
+        .fail(function(xhr) {
+            const response = xhr.responseJSON;
+            alert('Ошибка: ' + (response?.error || 'Неизвестная ошибка'));
+        });
+    });
+    
+    // Завершить заявку
+    $('.complete-btn').click(function() {
+        if (!confirm('Подтвердите завершение заявки')) return;
+        
+        const requestId = $(this).data('request-id');
+        
+        $.post(`/complete/${requestId}/`, {
+            csrfmiddlewaretoken: '{{ csrf_token }}'
+        })
+        .done(function() {
+            location.reload();
+        })
+        .fail(function(xhr) {
+            alert('Ошибка: ' + (xhr.responseJSON?.error || 'Неизвестная ошибка'));
+        });
+    });
+});
+</script>
+{% endblock %}

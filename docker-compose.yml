@@ -4,15 +4,15 @@ services:
   db:
     image: postgres:15
     environment:
-      POSTGRES_DB: repair_db
-      POSTGRES_USER: repair_user
-      POSTGRES_PASSWORD: repair_password
+      POSTGRES_DB: fixmaster_db
+      POSTGRES_USER: fixmaster_user
+      POSTGRES_PASSWORD: fixmaster_password
+    ports:
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5433:5432"  # Изменен порт, чтобы не конфликтовать с локальной БД
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U repair_user"]
+      test: ["CMD-SHELL", "pg_isready -U fixmaster_user"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -31,9 +31,10 @@ services:
       db:
         condition: service_healthy
     environment:
-      DB_NAME: repair_db
-      DB_USER: repair_user
-      DB_PASSWORD: repair_password
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: fixmaster_db
+      DB_USER: fixmaster_user
+      DB_PASSWORD: fixmaster_password
       DB_HOST: db
       DB_PORT: 5432
 

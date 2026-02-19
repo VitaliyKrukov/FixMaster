@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}Панель диспетчера{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Панель диспетчера</h2>
+    <a href="{% url 'requests:create_request' %}" class="btn btn-success">+ Новая заявка</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-auto">
+                <label class="col-form-label">Фильтр по статусу:</label>
+            </div>
+            <div class="col-auto">
+                <select name="status" class="form-select">
+                    <option value="">Все статусы</option>
+                    {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if current_filter == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Применить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Клиент</th>
+                <th>Телефон</th>
+                <th>Адрес</th>
+                <th>Статус</th>
+                <th>Мастер</th>
+                <th>Создана</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in requests %}
+            <tr>
+                <td>#{{ request.id }}</td>
+                <td>{{ request.client_name }}</td>
+                <td>{{ request.phone }}</td>
+                <td>{{ request.address|truncatechars:30 }}</td>
+                <td>
+                    <span class="badge status-{{ request.status }} status-badge">
+                        {{ request.get_status_display }}
+                    </span>
+                </td>
+                <td>{{ request.assigned_to.get_full_name|default:'—' }}</td>
+                <td>{{ request.created_at|date:"d.m.Y H:i" }}</td>
+                <td>
+                    {% if request.status == 'new' %}
+                        <button class="btn btn-sm btn-primary assign-btn" 
+                                data-bs-toggle="modal" data-bs-target="#assignModal"
+                                data-request-id="{{ request.id }}">
+                            Назначить
+                        </button>
+                    {% endif %}
+                    
+                    {% if request.status != 'done' and request.status != 'canceled' %}
+                        <button class="btn btn-sm btn-danger cancel-btn" 
+                                data-request-id="{{ request.id }}">
+                            Отменить
+                        </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center">Нет заявок</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Модальное окно назначения мастера -->
+<div class="modal fade" id="assignModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Назначение мастера</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="assignRequestId">
+                <div class="mb-3">
+                    <label for="masterSelect" class="form-label">Выберите мастера</label>
+                    <select class="form-select" id="masterSelect">
+                        {% for master in masters %}
+                            <option value="{{ master.id }}">{{ master.get_full_name|default:master.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" id="confirmAssign">Назначить</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Назначение мастера
+    $('.assign-btn').click(function() {
+        $('#assignRequestId').val($(this).data('request-id'));
+    });
+    
+    $('#confirmAssign').click(function() {
+        const requestId = $('#assignRequestId').val();
+        const masterId = $('#masterSelect').val();
+        
+        $.post(`/assign/${requestId}/`, {
+            master_id: masterId,
+            csrfmiddlewaretoken: '{{ csrf_token }}'
+        })
+        .done(function() {
+            location.reload();
+        })
+        .fail(function(xhr) {
+            alert('Ошибка: ' + (xhr.responseJSON?.error || 'Неизвестная ошибка'));
+        });
+    });
+    
+    // Отмена заявки
+    $('.cancel-btn').click(function() {
+        if (!confirm('Вы уверены, что хотите отменить заявку?')) return;
+        
+        const requestId = $(this).data('request-id');
+        
+        $.post(`/cancel/${requestId}/`, {
+            csrfmiddlewaretoken: '{{ csrf_token }}'
+        })
+        .done(function() {
+            location.reload();
+        })
+        .fail(function(xhr) {
+            alert('Ошибка: ' + (xhr.responseJSON?.error || 'Неизвестная ошибка'));
+        });
+    });
+});
+</script>
+{% endblock %}
